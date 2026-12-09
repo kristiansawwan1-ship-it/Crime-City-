@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Crime City – Prototyp</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:white}
+#game{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none}
+.panel{background:#101820cc;border:1px solid #ffffff30;border-radius:12px;padding:10px 13px;backdrop-filter:blur(5px)}
+#brand{position:absolute;top:12px;left:12px;font-weight:900;letter-spacing:1px;font-size:19px}
+#mission{position:absolute;top:12px;right:12px;max-width:230px;font-size:13px;line-height:1.35}
+#stats{position:absolute;left:12px;top:62px;font-size:12px}
+#hint{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap}
+#controls{position:absolute;inset:auto 0 20px 0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.pad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;pointer-events:auto}
+.ctrl{border:1px solid #ffffff55;background:#152536cc;color:white;border-radius:14px;font-size:20px;touch-action:none}
+.ctrl:active{background:#2878b9}
+#rightControls{display:flex;gap:9px;align-items:end;pointer-events:auto}
+#rightControls .ctrl{width:62px;height:62px;font-size:12px;font-weight:bold}
+#toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-weight:bold;font-size:20px;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .2s}
+#start{position:absolute;inset:0;background:linear-gradient(#07111bd9,#07111b99);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+#start .card{max-width:440px;background:#111e2beF;border:1px solid #ffffff30;border-radius:20px;padding:25px}
+#start h1{font-size:34px;margin:0 0 8px;color:#ffbd59}
+#start p{line-height:1.5;color:#d4dde5}
+#start button{background:#e5a13c;border:0;border-radius:12px;padding:14px 24px;font-weight:900;font-size:16px;color:#17202a}
+@media(min-width:800px){#controls{padding:0 35px}.pad{opacity:.55}#hint{font-size:14px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="brand" class="panel">🚨 CRIME CITY</div>
+ <div id="mission" class="panel"><b>AUFTRAG 01</b><br>Fahre zum gelben Marker und sammle das Paket ein.</div>
+ <div id="stats" class="panel">GESUNDHEIT <span id="health">100</span>%<br>FAHRZEUG <span id="vehicle">Zu Fuß</span></div>
+ <div id="hint" class="panel">WASD / Pfeile: bewegen · E: Auto ein-/aussteigen · F: Mission</div>
+ <div id="controls">
+  <div class="pad">
+   <button class="ctrl" style="grid-column:2;grid-row:1" data-key="ArrowUp">▲</button>
+   <button class="ctrl" style="grid-column:1;grid-row:2" data-key="ArrowLeft">◀</button>
+   <button class="ctrl" style="grid-column:2;grid-row:2" data-key="ArrowDown">▼</button>
+   <button class="ctrl" style="grid-column:3;grid-row:2" data-key="ArrowRight">▶</button>
+  </div>
+  <div id="rightControls">
+   <button class="ctrl" id="enter">AUTO<br>E</button>
+   <button class="ctrl" id="missionBtn">MISSION<br>F</button>
+  </div>
+ </div>
+ <div id="toast"></div>
+</div>
+<div id="start"><div class="card"><h1>CRIME CITY</h1><p>Willkommen in einer großen Stadt voller Straßen, Hochhäuser und Geheimnisse.<br><br>Erkunde die Stadt zu Fuß oder klaue dir ein Auto. Schließe deinen ersten Auftrag ab und entdecke die freie Welt.</p><button id="play">SPIEL STARTEN</button><p style="font-size:11px">3D-Prototyp · Am besten im Querformat spielen · Internetverbindung zum Laden der 3D-Engine erforderlich</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const canvas=document.querySelector('#game');
+const startScreen=document.querySelector('#start');
+const startButton=document.querySelector('#play');
+const startInfo=startScreen.querySelector('p');
+startButton.addEventListener('click',()=>{
+  if(!window.THREE){
+    startInfo.textContent='Die 3D-Engine lädt noch. Bitte kurz warten oder die Datei in Safari öffnen.';
+    return;
+  }
+  startScreen.style.display='none';
+});
+if(!window.THREE){
+  startInfo.textContent='Die 3D-Engine konnte nicht geladen werden. Es wird ein Ersatz-Server versucht …';
+  const fallback=document.createElement('script');
+  fallback.src='https://unpkg.com/three@0.160.0/build/three.min.js';
+  fallback.onload=()=>location.reload();
+  fallback.onerror=()=>{startInfo.textContent='Die 3D-Engine ist nicht erreichbar. Bitte Internet prüfen und die Datei direkt in Safari oder Chrome öffnen.';};
+  document.head.appendChild(fallback);
+  return;
+}
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87b7d1); scene.fog=new THREE.Fog(0x87b7d1,65,210);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
+scene.add(new THREE.HemisphereLight(0xcfe8ff,0x59604b,2));
+const sun=new THREE.DirectionalLight(0xffedcf,2.1);sun.position.set(-45,80,30);sun.castShadow=true;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.88});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),mat(0x526653));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const roadMat=mat(0x30363c),lineMat=mat(0xe5d6a1),sideMat=mat(0x858b8d);
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+for(let i=-4;i<=4;i++){
+ let z=i*27;box(260,.12,12,roadMat,0,.07,z);box(12,.12,260,roadMat,z,.075,0);
+ for(let k=-120;k<120;k+=12){box(3,.025,.22,lineMat,k,.15,z);box(.22,.025,3,lineMat,z,.15,k)}
+}
+const buildingMats=[0x9a9b91,0x697b89,0xb0a18a,0x6d7278,0x8c9296,0x9b806d].map(mat);
+for(let x=-108;x<=108;x+=27)for(let z=-108;z<=108;z+=27){
+ if(Math.abs(x)%54===0&&Math.abs(z)%54===0)continue;
+ const h=12+Math.random()*32,w=10+Math.random()*7,d=10+Math.random()*7;
+ const b=box(w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)],x,h/2,z);
+ // simple window bands
+ const win=mat(0x253c4a);
+ for(let y=3;y<h-2;y+=4){for(let xx=-w/2+1.5;xx<w/2-1;xx+=3)box(.8,1.3,.12,win,x+xx,y,z+d/2+.07)}
+}
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,.9,4,8),mat(0x263e5a));body.position.y=1.15;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xc58c67));head.position.y=2;player.add(head);scene.add(player);player.position.set(0,0,8);
+function makeCar(x,z,color){const g=new THREE.Group();const chassis=new THREE.Mesh(new THREE.BoxGeometry(2.2,.7,4.2),mat(color));chassis.position.y=.75;chassis.castShadow=true;g.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.7,.75,2),mat(0x243b4b));cabin.position.set(0,1.42,-.25);g.add(cabin);
+ for(let sx of [-1,1])for(let sz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.25,12),mat(0x151719));wheel.rotation.z=Math.PI/2;wheel.position.set(sx,.48,sz);g.add(wheel)}
+ scene.add(g);g.position.set(x,0,z);return g}
+const cars=[makeCar(7,8,0xb33d36),makeCar(-18,34,0x315e91),makeCar(40,-20,0xd1a33f),makeCar(-42,-30,0x47775b)];
+let activeCar=null,heading=0,speed=0,keys={},missionDone=false,toastTimer=0;
+const marker=new THREE.Mesh(new THREE.TorusGeometry(2.1,.22,8,24),mat(0xffc247));marker.rotation.x=Math.PI/2;marker.position.set(53,.35,-52);scene.add(marker);
+const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,9,8),new THREE.MeshBasicMaterial({color:0xffc247,transparent:true,opacity:.35}));beacon.position.set(53,4.8,-52);scene.add(beacon);
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;toastTimer=2.3}
+function actionE(){if(activeCar){player.position.copy(activeCar.position);player.position.x+=2.8;activeCar=null;speed=0;document.querySelector('#vehicle').textContent='Zu Fuß';toast('Du bist ausgestiegen');return}
+ let nearest=null,dist=5;for(const c of cars){const d=c.position.distanceTo(player.position);if(d<dist){dist=d;nearest=c}}
+ if(nearest){activeCar=nearest;toast('Auto übernommen!');document.querySelector('#vehicle').textContent='Im Auto'}else toast('Kein Auto in der Nähe')}
+function mission(){const p=activeCar?activeCar.position:player.position;if(!missionDone&&p.distanceTo(marker.position)<7){missionDone=true;scene.remove(marker);scene.remove(beacon);document.querySelector('#mission').innerHTML='<b>AUFTRAG ERLEDIGT!</b><br>Gute Arbeit. Die Stadt gehört dir – erkunde die freie Welt.';toast('Paket eingesammelt! +500 $')}else if(!missionDone)toast('Fahre zum gelben Marker!');else toast('Freie Welt: Erkunde die Stadt!')}
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')actionE();if(e.key.toLowerCase()==='f')mission()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key.toLowerCase();b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.querySelector('#enter').onclick=actionE;document.querySelector('#missionBtn').onclick=mission;
+let last=performance.now();
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),turn=(keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0);
+ if(activeCar){speed+=(forward*23*dt);speed*=Math.pow(.91,dt*30);activeCar.rotation.y+=turn*1.8*dt*(Math.abs(speed)>.4?Math.sign(speed):1);activeCar.translateZ(-speed*dt);activeCar.position.x=THREE.MathUtils.clamp(activeCar.position.x,-122,122);activeCar.position.z=THREE.MathUtils.clamp(activeCar.position.z,-122,122);player.position.copy(activeCar.position)}
+ else{heading+=turn*2.5*dt;const v=forward*10*dt;player.position.x-=Math.sin(heading)*v;player.position.z-=Math.cos(heading)*v;player.rotation.y=heading}
+ const target=activeCar?activeCar.position:player.position;const camOffset=new THREE.Vector3(Math.sin((activeCar?activeCar.rotation.y:heading))*10,7,Math.cos((activeCar?activeCar.rotation.y:heading))*10);
+ camera.position.lerp(new THREE.Vector3(target.x+camOffset.x,target.y+camOffset.y+1,target.z+camOffset.z),.09);camera.lookAt(target.x,target.y+1.1,target.z);
+ marker.rotation.z+=dt*1.2;beacon.material.opacity=.2+Math.sin(now*.004)*.12;
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.querySelector('#toast').style.opacity=0}
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
